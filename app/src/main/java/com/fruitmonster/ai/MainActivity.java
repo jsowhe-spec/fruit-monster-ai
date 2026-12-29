@@ -1,7 +1,11 @@
+
 package com.fruitmonster.ai;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.content.Context;
+import android.content.Intent;
+import android.media.projection.MediaProjectionManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.view.Gravity;
@@ -12,10 +16,16 @@ import android.widget.Button;
 public class MainActivity extends Activity {
 
     private TextView status;
+    private static final int REQUEST_SCREEN_CAPTURE = 1001;
+    private MediaProjectionManager projectionManager;
+    private boolean permissionGranted = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        projectionManager = (MediaProjectionManager)
+            getSystemService(Context.MEDIA_PROJECTION_SERVICE);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -35,14 +45,14 @@ public class MainActivity extends Activity {
         version.setText("VERSION 1.0");
         version.setTextColor(Color.LTGRAY);
         version.setTextSize(13);
-        version.setGravity(Gravity.CENTER);
         root.addView(version);
 
         status = new TextView(this);
-        status.setText("\nSTATUS: AI BELUM AKTIF");
+        status.setText("STATUS: AI BELUM AKTIF");
         status.setTextColor(Color.YELLOW);
         status.setTextSize(16);
         status.setGravity(Gravity.CENTER);
+        status.setPadding(10, 30, 10, 30);
         root.addView(status);
 
         Button start = new Button(this);
@@ -56,24 +66,55 @@ public class MainActivity extends Activity {
         TextView info = new TextView(this);
         info.setText(
             "\nFITUR\n\n" +
-            "• Pemantauan layar game\n" +
-            "• Analisis tampilan permainan\n" +
-            "• Deteksi kondisi permainan\n" +
-            "• Jeda saat iklan muncul\n\n" +
-            "Iklan dan klaim hadiah tetap memerlukan tindakan manual."
+            "• Permintaan izin pemantauan layar\n" +
+            "• Persiapan analisis tampilan game\n" +
+            "• Persiapan deteksi kondisi permainan\n" +
+            "• Jeda ketika iklan muncul\n\n" +
+            "Interaksi iklan dan klaim hadiah dilakukan manual."
         );
         info.setTextColor(Color.WHITE);
         info.setTextSize(14);
         root.addView(info);
 
-        start.setOnClickListener(v ->
-            status.setText("STATUS: MENUNGGU IZIN LAYAR")
-        );
+        start.setOnClickListener(v -> {
+            if (projectionManager != null) {
+                status.setText("STATUS: MEMINTA IZIN LAYAR...");
+                Intent captureIntent =
+                    projectionManager.createScreenCaptureIntent();
+                startActivityForResult(
+                    captureIntent, REQUEST_SCREEN_CAPTURE
+                );
+            } else {
+                status.setText("STATUS: FITUR LAYAR TIDAK TERSEDIA");
+            }
+        });
 
-        stop.setOnClickListener(v ->
-            status.setText("STATUS: AI DIHENTIKAN")
-        );
+        stop.setOnClickListener(v -> {
+            permissionGranted = false;
+            status.setText("STATUS: DIHENTIKAN");
+            status.setTextColor(Color.RED);
+        });
 
         setContentView(root);
     }
+
+    @Override
+    protected void onActivityResult(
+        int requestCode, int resultCode, Intent data
+    ) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQUEST_SCREEN_CAPTURE) {
+            if (resultCode == RESULT_OK && data != null) {
+                permissionGranted = true;
+                status.setText("STATUS: IZIN LAYAR DIBERIKAN");
+                status.setTextColor(Color.GREEN);
+            } else {
+                permissionGranted = false;
+                status.setText("STATUS: IZIN LAYAR DITOLAK");
+                status.setTextColor(Color.RED);
+            }
+        }
+    }
 }
+
